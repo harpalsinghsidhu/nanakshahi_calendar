@@ -81,7 +81,7 @@ class Sky(Widget):
                 if shape == "o":
                     Ellipse(pos=(p[0], p[1]), size=(p[4], p[4]))
                 elif shape == "p":
-                    Ellipse(pos=p[0], p[1]), size=(p[4] * 1.6, p[4]))
+                    Ellipse(pos=(p[0], p[1]), size=(p[4] * 1.6, p[4]))
                 else:
                     Line(points=[p[0], p[1], p[0] + p[2] * .04, p[1] + p[3] * .04], width=1)
                     
