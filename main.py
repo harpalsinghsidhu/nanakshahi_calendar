@@ -1,15 +1,17 @@
 import calendar
-from datetime import date 
+from datetime import date
 from kivy.app import App
-from kivy.core.window import Window 
+from kivy.core.window import Window
 from kivy.metrics import dp, sp
-from kivy.uix.boxlayout import BoxLayout 
+from kivy.utils import get_color_from_hex as hx
+from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.gridlayout import GridLayout 
-from kivy.uix.label import Label 
-from kivy.uix.widget import Widget 
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.label import Label
+from kivy.uix.widget import Widget
 from nanakshahi import MONTHS, GMONTHS, WSHORT, WFULL, pn, to_ns, event_on, next_event
 from theme import Sky
+from tithi import lunar
 from ui import Tile, Btn
 
 FONT = "fonts/NotoSansGurmukhi-Regular.ttf"
@@ -18,12 +20,12 @@ FONT = "fonts/NotoSansGurmukhi-Regular.ttf"
 def txt(cls, size, **kw):
     kw.setdefault("halign", "center")
     return cls(font_name=FONT, font_size=sp(size), markup=True, **kw)
-    
-    
+
+
 def en(s):  # Latin text needs the default font; the Gurmukhi font has no Latin glyphs
     return f"[font=Roboto]{s}[/font]"
-    
-    
+
+
 class Root(FloatLayout):
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -48,39 +50,39 @@ class Root(FloatLayout):
             week.add_widget(w)
         self.grid = GridLayout(cols=7, rows=6, spacing=dp(4))
         self.info = txt(Tile, 14, radius=28, wrap=True, halign="left", valign="middle",
-                        size_hint_y=None, height=dp(116))
+                        size_hint_y=None, height=dp(136))
         for w in (self.hero, nav, week, self.grid, self.info):
             ui.add_widget(w)
         self.add_widget(ui)
         self.refresh()
-        
+
     def arrow(self, s, n):
         return Btn(text=s, font_size=sp(24), bold=True, pill=True, size_hint_x=None,
                    width=dp(52), on_release=lambda *_: self.shift(n))
-                   
+
     def shift(self, n):
         i = self.y * 12 + self.m - 1 + n
         self.y, self.m = i // 12, i % 12 + 1
         self.sky.set_month(self.m)
         self.refresh()
-        
+
     def go_today(self):
         t = date.today()
         self.y, self.m, self.sel = t.year, t.month, t
         self.sky.set_month(t.month)
         self.refresh()
-        
+
     def pick(self, d):
         self.sel = d
         self.refresh()
-        
+
     def on_touch_up(self, t):  # swipe left/right to change month
         r = super().on_touch_up(t)
         dx = t.x - t.ox
         if abs(dx) > dp(90) and abs(t.y - t.oy) < dp(60):
             self.shift(-1 if dx > 0 else 1)
         return r
-        
+
     def refresh(self):
         t, ac = date.today(), self.sky.accent
         rgb, top = tuple(self.sky.col), tuple(self.sky.top_c)
@@ -94,18 +96,18 @@ class Root(FloatLayout):
         self.chip.paint((*rgb, 1))
         self.chip.color = top
         self.wd[0].color = (*rgb, 1)  # Sundays tinted, like Android calendars
-        
+
         ny, nm, nd = to_ns(t)
         self.hero.text = (
             f"[size=13sp]ਅੱਜ[/size]\n[size=42sp][b][color={ac}]{MONTHS[nm]} {pn(nd)}[/color][/b][/size]\n"
             f"[size=14sp]{pn(ny)} ਨਾਨਕਸ਼ਾਹੀ · {WFULL[t.weekday()]} {pn(t.day)} "
             f"{GMONTHS[t.month - 1]} {pn(t.year)}[/size]")
-        a = to_ns(date(self.y, self.m, 1))
-        b = to_ns(date(self.y, self.m, calendar.monthrange(self.y, self.m)[1]))
-        rng = MONTHS[a[1]] if a[1] == b[1] else f"{MONTHS[a[1]]} – {MONTHS[b[1]]}"
+        first = to_ns(date(self.y, self.m, 1))
+        last = to_ns(date(self.y, self.m, calendar.monthrange(self.y, self.m)[1]))
+        rng = MONTHS[first[1]] if first[1] == last[1] else f"{MONTHS[first[1]]} – {MONTHS[last[1]]}"
         self.title.text = (f"[b]{GMONTHS[self.m - 1]} {pn(self.y)}[/b]\n"
                            f"[size=12sp][color={ac}]{self.sky.name}  ·  {rng}[/color][/size]")
-        
+
         self.grid.clear_widgets()
         weeks = calendar.Calendar(6).monthdatescalendar(self.y, self.m)
         weeks += [[None] * 7] * (6 - len(weeks))
@@ -124,13 +126,16 @@ class Root(FloatLayout):
                     bg, col = (*rgb, 1), top  # today: filled, dark text on accent
                 elif d == self.sel:
                     bg = (*rgb, .4)
-                dot = "" if d == t else f" [color={ac}]•[/color]"
+                lu = lunar(d)
+                if lu:  # Dasvin / Chaudvin: neon fill, same on every season
+                    bg, col = (*hx(lu[2])[:3], 1 if d == self.sel else .85), (.05, .05, .1, 1)
+                dot = "" if d == t else f" [color={'#0d0d1a' if lu else ac}]•[/color]"
                 self.grid.add_widget(Btn(
-                    markup=True, halign="center", radius=14, fill=bg, color=col, 
+                    markup=True, halign="center", radius=14, fill=bg, color=col,
                     text=f"[b]{d.day}[/b]{dot if ev else ''}\n"
                          f"[font={FONT}][size=11sp]{sub}[/size][/font]",
                     on_release=lambda *_, d=d: self.pick(d)))
-                    
+
         d = self.sel
         sy, sm, sn = to_ns(d)
         ev = event_on(d)
@@ -140,18 +145,18 @@ class Root(FloatLayout):
             body = f"ਇਤਿਹਾਸ ਵਿੱਚ ਇਹ ਦਿਨ\n[b]{ev[0]}[/b]\n[size=12sp]{en(ev[1])}[/size]"
         else:
             nd2, ne = next_event(d)
-            body = (f"ਅਗਲਾ ਦਿਨ,  {pn((nd2 - d).days)}  ਦਿਨ ਬਾਅਦ\n[b]{ne[0]}[/b]\n"
+            body = (f"ਅਗਲਾ ਦਿਨ, {pn((nd2 - d).days)} ਦਿਨ ਬਾਅਦ\n[b]{ne[0]}[/b]\n"
                     f"[size=12sp]{en(ne[1])}[/size]")
-        self.info.text = f"{head}\n{body}"
-        
-        
+        lu = lunar(d)
+        tag = f"\n[b][color={lu[2]}]{en('•')} {lu[0]} · {lu[1]}[/color][/b]" if lu else ""
+        self.info.text = f"{head}\n{body}{tag}"
+
+
 class NanakshahiApp(App):
     def build(self):
         Window.clearcolor = (0, 0, 0, 1)
         return Root()
-        
-        
+
+
 if __name__ == "__main__":
     NanakshahiApp().run()
-    
-        
