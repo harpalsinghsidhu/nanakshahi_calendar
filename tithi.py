@@ -1,5 +1,7 @@
-"""Lunar days (tithi) from the Moon-Sun angle, pure Python. The tithi at sunrise names the day."""
+"""Lunar days (tithi) from the Moon-Sun angle, pure Python. Dasvin/Chaudvin use the tithi at sunrise,
+full and new moon any of sunrise, noon or evening."""
 import math
+from datetime import timedelta
 
 SUD, VAD = "ਸੁਦੀ", "ਵਦੀ"  # bright half / dark half
 DAYS = {10: ("ਦਸਵੀਂ", "#ff2d95"), 14: ("ਚੌਦਵੀਂ", "#b8ff1a")}  # funky: neon pink, neon lime
@@ -24,11 +26,28 @@ def elongation(jd):
     return (moon - sun) % 360
 
 
+def _tithi(d, hour):
+    """Tithi 1-30 at a given IST hour of day d."""
+    return int(elongation(d.toordinal() + 1721424.5 + (hour - 5.5) / 24) // 12) + 1
+
+
 def tithi(d):
-    """Tithi 1-30 at sunrise in Punjab (about 5:30 in June, 7:15 in December, IST)."""
-    rise = 6.33 - .88 * math.cos(2 * math.pi * (d.timetuple().tm_yday - 172) / 365)
-    jd = d.toordinal() + 1721424.5 + (rise - 5.5) / 24
-    return int(elongation(jd) // 12) + 1
+    """Tithi at sunrise in Punjab (about 5:30 in June, 7:15 in December, IST)."""
+    return _tithi(d, 6.33 - .88 * math.cos(2 * math.pi * (d.timetuple().tm_yday - 172) / 365))
+
+
+def _hit(d, n):
+    """True if tithi n is running at sunrise, noon or 6 PM of day d."""
+    return n in (tithi(d), _tithi(d, 12), _tithi(d, 18))
+
+
+def moon(d):
+    """(icon, name, hex colour) for Puranmashi / Masya, else None. Each tithi marks one day:
+    the first day on which it is running at sunrise, noon or 6 PM."""
+    prev = d - timedelta(1)
+    for n, icon, name, col in ((15, "full", "ਪੂਰਨਮਾਸ਼ੀ", "#fff2a8"), (30, "new", "ਮੱਸਿਆ", "#9db4ff")):
+        if _hit(d, n) and not _hit(prev, n):
+            return icon, name, col
 
 
 def lunar(d):

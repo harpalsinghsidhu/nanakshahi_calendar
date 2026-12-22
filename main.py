@@ -11,7 +11,7 @@ from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 from nanakshahi import MONTHS, GMONTHS, WSHORT, WFULL, pn, to_ns, event_on, next_event
 from theme import Sky
-from tithi import lunar
+from tithi import lunar, moon
 from ui import Tile, Btn
 
 FONT = "fonts/NotoSansGurmukhi-Regular.ttf"
@@ -130,11 +130,14 @@ class Root(FloatLayout):
                 if lu:  # Dasvin / Chaudvin: neon fill, same on every season
                     bg, col = (*hx(lu[2])[:3], 1 if d == self.sel else .85), (.05, .05, .1, 1)
                 dot = "" if d == t else f" [color={'#0d0d1a' if lu else ac}]•[/color]"
-                self.grid.add_widget(Btn(
+                cell = Btn(
                     markup=True, halign="center", radius=14, fill=bg, color=col,
                     text=f"[b]{d.day}[/b]{dot if ev else ''}\n"
                          f"[font={FONT}][size=11sp]{sub}[/size][/font]",
-                    on_release=lambda *_, d=d: self.pick(d)))
+                    on_release=lambda *_, d=d: self.pick(d))
+                mo = moon(d)
+                cell.set_moon(mo[0] if mo else None)  # full / new moon icon
+                self.grid.add_widget(cell)
 
         d = self.sel
         sy, sm, sn = to_ns(d)
@@ -147,8 +150,10 @@ class Root(FloatLayout):
             nd2, ne = next_event(d)
             body = (f"ਅਗਲਾ ਦਿਨ, {pn((nd2 - d).days)} ਦਿਨ ਬਾਅਦ\n[b]{ne[0]}[/b]\n"
                     f"[size=12sp]{en(ne[1])}[/size]")
-        lu = lunar(d)
-        tag = f"\n[b][color={lu[2]}]{en('•')} {lu[0]} · {lu[1]}[/color][/b]" if lu else ""
+        lu, mo = lunar(d), moon(d)
+        tag = "".join(f"  [color={c}]{en('•')} {n}[/color]" for n, c in (
+            ([(f"{lu[0]} · {lu[1]}", lu[2])] if lu else []) + ([(mo[1], mo[2])] if mo else [])))
+        tag = f"\n[b]{tag.strip()}[/b]" if tag else ""
         self.info.text = f"{head}\n{body}{tag}"
 
 
